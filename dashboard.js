@@ -378,8 +378,59 @@ let temporizadorBusqueda;
 
 });    
 
+async function obtenerTodosLosRegistros(tabla) {
+    let todos = [];
+    let desde = 0;
+    const bloque = 1000;
 
+    while (true) {
+        const { data, error } = await client
+            .from(tabla)
+            .select('*')
+            .range(desde, desde + bloque - 1);
 
+        if (error) {
+            console.error(error);
+            break;
+        }
+
+        if (!data || data.length === 0) {
+            break;
+        }
+
+        todos.push(...data);
+
+        if (data.length < bloque) {
+            break;
+        }
+
+        desde += bloque;
+    }
+
+    return todos;
+}
+
+async function exportarExcel() {
+
+    const stock = await obtenerTodosLosRegistros('stock_actual');
+
+    const movimientos = await obtenerTodosLosRegistros('movimientos_stock');
+
+    console.log(`Stock: ${stock.length}`);
+    console.log(`Movimientos: ${movimientos.length}`);
+
+    const libro = XLSX.utils.book_new();
+
+    const hojaStock = XLSX.utils.json_to_sheet(stock);
+
+    const hojaMovimientos = XLSX.utils.json_to_sheet(movimientos);
+
+    XLSX.utils.book_append_sheet(libro, hojaStock, 'Stock');
+    XLSX.utils.book_append_sheet(libro, hojaMovimientos, 'Movimientos');
+
+    XLSX.writeFile(libro, 'Nexora_Inventarios.xlsx');
+}
+/*
 async function exportarExcel(){
 
     const { data: stock } =
@@ -419,7 +470,7 @@ async function exportarExcel(){
     );
 
 }
-
+*/
 function seleccionarFila(fila){
 
     document
