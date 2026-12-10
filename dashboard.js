@@ -410,6 +410,7 @@ async function obtenerTodosLosRegistros(tabla) {
     return todos;
 }
 
+/*
 async function exportarExcel() {
 
     const stock = await obtenerTodosLosRegistros('stock_actual');
@@ -430,6 +431,175 @@ async function exportarExcel() {
 
     XLSX.writeFile(libro, 'Nexora_Inventarios.xlsx');
 }
+*/
+function ajustarColumnas(datos) {
+
+    if (!datos || datos.length === 0) {
+        return [];
+    }
+
+    return Object.keys(datos[0]).map(columna => {
+
+        let ancho = columna.length;
+
+        datos.forEach(fila => {
+
+            const valor = fila[columna] ?? '';
+
+            ancho = Math.max(
+                ancho,
+                String(valor).length
+            );
+
+        });
+
+        return {
+            wch: Math.min(ancho + 3, 50)
+        };
+
+    });
+
+}
+
+async function exportarExcel() {
+
+    const stock =
+        await obtenerTodosLosRegistros(
+            'stock_actual'
+        );
+
+    const movimientos =
+        await obtenerTodosLosRegistros(
+            'movimientos_stock'
+        );
+
+    console.log(
+        `Stock: ${stock.length}`
+    );
+
+    console.log(
+        `Movimientos: ${movimientos.length}`
+    );
+
+    const libro =
+        XLSX.utils.book_new();
+
+    /*
+    ========================
+    HOJA RESUMEN
+    ========================
+    */
+
+    const resumen = [
+
+        {
+            Indicador: 'Total Productos',
+            Valor: stock.length
+        },
+
+        {
+            Indicador: 'Total Movimientos',
+            Valor: movimientos.length
+        },
+
+        {
+            Indicador: 'Fecha Exportación',
+            Valor: new Date()
+                .toLocaleString()
+        },
+
+        {
+            Indicador: 'Sistema',
+            Valor: 'Nexora Inventarios'
+        }
+
+    ];
+
+    const hojaResumen =
+        XLSX.utils.json_to_sheet(
+            resumen
+        );
+
+    hojaResumen['!cols'] = [
+        { wch: 30 },
+        { wch: 40 }
+    ];
+
+    /*
+    ========================
+    HOJA STOCK
+    ========================
+    */
+
+    const hojaStock =
+        XLSX.utils.json_to_sheet(
+            stock
+        );
+
+    hojaStock['!autofilter'] = {
+        ref: hojaStock['!ref']
+    };
+
+    hojaStock['!cols'] =
+        ajustarColumnas(stock);
+
+    /*
+    ========================
+    HOJA MOVIMIENTOS
+    ========================
+    */
+
+    const hojaMovimientos =
+        XLSX.utils.json_to_sheet(
+            movimientos
+        );
+
+    hojaMovimientos['!autofilter'] = {
+        ref: hojaMovimientos['!ref']
+    };
+
+    hojaMovimientos['!cols'] =
+        ajustarColumnas(
+            movimientos
+        );
+
+    /*
+    ========================
+    AGREGAR HOJAS
+    ========================
+    */
+
+    XLSX.utils.book_append_sheet(
+        libro,
+        hojaResumen,
+        'Resumen'
+    );
+
+    XLSX.utils.book_append_sheet(
+        libro,
+        hojaStock,
+        'Stock'
+    );
+
+    XLSX.utils.book_append_sheet(
+        libro,
+        hojaMovimientos,
+        'Movimientos'
+    );
+
+    XLSX.writeFile(
+        libro,
+        `Nexora_Inventarios_${
+            new Date()
+                .toISOString()
+                .slice(0,10)
+        }.xlsx`
+    );
+
+}
+
+
+
 /*
 async function exportarExcel(){
 
